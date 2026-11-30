@@ -207,6 +207,31 @@ class Checks:
                 workdir="/work/source/" + directory,
             )
 
+    def scan_report(self, label, args):
+        # Keep machine-readable output separate from Docker/scanner diagnostics.
+        path = self.directory / "data" / (label + ".json")
+        if path.exists() or path.is_symlink():
+            raise RuntimeError("Refusing a stale scanner report")
+        result = self.run(
+            label,
+            TRIVY,
+            [*args[:-1], "--output", "/work/data/" + path.name, args[-1]],
+            expected=None,
+        )
+        if (
+            path.is_symlink()
+            or not path.is_file()
+            or not 0 < path.stat().st_size <= 20 * 1024 * 1024
+        ):
+            raise RuntimeError("Scanner did not produce a bounded JSON report")
+        try:
+            report = json.loads(path.read_text())
+        except (ValueError, UnicodeError):
+            raise RuntimeError("Scanner produced malformed JSON") from None
+        if not isinstance(report, dict) or not isinstance(report.get("Results"), list):
+            raise RuntimeError("Scanner report has an invalid schema")
+        return result, report
+
     def security(self):
         args = [
             "config",
@@ -221,20 +246,15 @@ class Checks:
             "HIGH,CRITICAL",
             ".",
         ]
-        result = self.run("security-gate", TRIVY, args, expected=None)
-        # JSON written separately avoids relying on mixed scanner logs for evidence.
-        json_start = result.stdout.find("{")
-        report = json.loads(result.stdout[json_start:])
+        result, report = self.scan_report("security-gate", args)
         (self.evidence / "security.json").write_text(json.dumps(report, indent=2) + "\n")
         self.results["blocking_findings"] = findings(report)
         if result.returncode != 0 or self.results["blocking_findings"] or not report.get("Results"):
             raise RuntimeError("HIGH/CRITICAL security gate failed; see retained report")
-        advisory = self.run(
-            "security-advisory", TRIVY, [*args[:-2], "LOW,MEDIUM", "."], expected=None
+        advisory, advisory_report = self.scan_report(
+            "security-advisory", [*args[:-2], "LOW,MEDIUM", "."]
         )
-        self.results["advisory_findings"] = findings(
-            json.loads(advisory.stdout[advisory.stdout.find("{") :])
-        )
+        self.results["advisory_findings"] = findings(advisory_report)
         if advisory.returncode not in {0, 1}:
             raise RuntimeError("Advisory scanner failed")
         if self.root == "infra/bootstrap":
@@ -273,8 +293,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "canary" {
         try:
             for name, content in controls.items():
                 source.write_text(content)
-                result = self.run("waiver-" + name, TRIVY, args, expected=None)
-                detected = findings(json.loads(result.stdout[result.stdout.find("{") :]))
+                result, report = self.scan_report("waiver-" + name, args)
+                detected = findings(report)
                 expected_resource = "aws_s3_bucket_server_side_encryption_configuration." + (
                     "canary" if name == "other-resource" else "terraform_state"
                 )

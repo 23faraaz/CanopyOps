@@ -545,3 +545,38 @@ def test_failure_details_are_bounded_and_do_not_infer_iam_actions():
     )
     assert len(result["aws_operations"]) == 8
     assert result["iam_actions"] == []
+
+
+@pytest.mark.parametrize("phase,expected", [("apply", 2700), ("plan", 600), ("init", 600)])
+def test_apply_has_bounded_provisioning_budget(tmp_path, monkeypatch, phase, expected):
+    runner = automation.Runner(tmp_path / "job")
+    seen = []
+
+    def fake_run(*args, **kwargs):
+        seen.append(kwargs["timeout"])
+        return SimpleNamespace(returncode=0, stdout="ok", stderr="")
+
+    monkeypatch.setattr(automation.subprocess, "run", fake_run)
+    runner.command(["docker", "run", automation.TERRAFORM, phase])
+    assert seen == [expected]
+
+
+def test_timeout_never_exposes_argv_or_captured_output(tmp_path, monkeypatch):
+    runner = automation.Runner(tmp_path / "job")
+
+    def fake_run(*args, **kwargs):
+        raise automation.subprocess.TimeoutExpired(
+            ["private-argument-fixture"],
+            kwargs["timeout"],
+            output="private-output-fixture",
+            stderr="private-error-fixture",
+        )
+
+    monkeypatch.setattr(automation.subprocess, "run", fake_run)
+    with pytest.raises(RuntimeError) as error:
+        runner.command(["docker", "run", automation.TERRAFORM, "apply"])
+    message = str(error.value)
+    assert "terraform apply after 2700 seconds" in message
+    assert "cloud operations may still be running" in message
+    assert "private-" not in message
+    assert error.value.__suppress_context__ is True

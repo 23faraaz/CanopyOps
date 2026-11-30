@@ -532,14 +532,26 @@ class Runner:
         }
 
     def command(self, arguments, environment=None):
-        value = subprocess.run(
-            arguments,
-            cwd=ROOT,
-            env=environment or self.environment,
-            capture_output=True,
-            text=True,
-            timeout=600,
-        )
+        label = safe_failure_details(arguments, "")["command"]
+        # RDS Multi-AZ provisioning can outlast the generic command budget.
+        # Stay below the 60-minute job / role session and leave cleanup margin.
+        timeout = 2700 if label == "terraform apply" else 600
+        try:
+            value = subprocess.run(
+                arguments,
+                cwd=ROOT,
+                env=environment or self.environment,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+            )
+        except subprocess.TimeoutExpired:
+            # TimeoutExpired formats argv and captured output; never expose it.
+            raise RuntimeError(
+                f"Automation command timed out: {label} after {timeout} seconds; "
+                "cloud operations may still be running. Check live status and state locking "
+                "before generating a fresh reviewed plan; do not retry the old plan."
+            ) from None
         if value.returncode:
             # Full provider output may contain sensitive state. Never print it.
             private_output = value.stdout + value.stderr

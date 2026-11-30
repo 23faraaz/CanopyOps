@@ -282,6 +282,55 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(rows[1]["replacement_fields"], ["container_definitions"])
         self.assertNotIn("container_definitions", rows[0]["before"])
 
+    def test_historical_generator_digest_can_differ_without_being_executed(self):
+        import json
+
+        plan = self.generator_cleanup_plan()
+        old = plan["resource_changes"][0]["change"]["before"]
+        containers = json.loads(old["container_definitions"])
+        containers[0]["image"] = containers[0]["image"].split("@", 1)[0] + "@sha256:" + "b" * 64
+        old["container_definitions"] = json.dumps(containers)
+        rows = self.controller.review_plan(plan, "apply")
+        self.assertTrue(rows[0]["retained_deposed_revision"])
+        self.assertNotIn(containers[0]["image"], json.dumps(rows))
+
+    def test_historical_cleanup_keeps_repository_and_current_digest_restrictions(self):
+        import json
+
+        for target, image in [
+            (0, "public.example/worker@sha256:" + "b" * 64),
+            (
+                0,
+                "999999999999.dkr.ecr.eu-west-2.amazonaws.com/canopyops-demo/worker@sha256:"
+                + "b" * 64,
+            ),
+            (
+                0,
+                "123456789012.dkr.ecr.us-east-1.amazonaws.com/canopyops-demo/worker@sha256:"
+                + "b" * 64,
+            ),
+            (
+                0,
+                "123456789012.dkr.ecr.eu-west-2.amazonaws.com/canopyops-demo/api@sha256:"
+                + "b" * 64,
+            ),
+            (0, "123456789012.dkr.ecr.eu-west-2.amazonaws.com/canopyops-demo/worker:latest"),
+            (
+                1,
+                "123456789012.dkr.ecr.eu-west-2.amazonaws.com/canopyops-demo/worker@sha256:"
+                + "b" * 64,
+            ),
+        ]:
+            plan = self.generator_cleanup_plan()
+            values = plan["resource_changes"][target]["change"][
+                "before" if target == 0 else "after"
+            ]
+            containers = json.loads(values["container_definitions"])
+            containers[0]["image"] = image
+            values["container_definitions"] = json.dumps(containers)
+            with self.subTest(target=target, image=image), self.assertRaises(ValueError):
+                self.controller.review_plan(plan, "apply")
+
     def test_generator_cleanup_rejects_missing_evidence(self):
         for mutation in [
             "not_deposed",

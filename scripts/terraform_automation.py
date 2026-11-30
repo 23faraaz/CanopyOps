@@ -240,6 +240,35 @@ def review_plan(plan, mode, *, targeted_destroy=False):
                     for action in actions[:3]
                 ],
                 "deposed": bool(resource.get("deposed")),
+                "reason": resource.get("action_reason")
+                if resource.get("action_reason")
+                in {
+                    "replace_because_tainted",
+                    "replace_because_cannot_update",
+                    "replace_by_request",
+                    "replace_by_triggers",
+                    "cannot_update",
+                }
+                else "(not recorded or unrecognized)",
+                "replacement_fields": sorted(
+                    {
+                        path[0]
+                        for path in change.get("replace_paths", [])
+                        if isinstance(path, list)
+                        and path
+                        and path[0]
+                        in {
+                            "vpc_id",
+                            "name",
+                            "name_prefix",
+                            "internal",
+                            "subnets",
+                            "load_balancer_type",
+                            "ip_address_type",
+                            "container_definitions",
+                        }
+                    }
+                ),
             }
             raise ValueError(
                 "Destructive/replacement apply or mixed destroy plan rejected; "

@@ -130,10 +130,34 @@ def test_destructive_plan_diagnostic_exposes_identifiers_not_resource_values(dep
         "address": "module.network.aws_vpc.this",
         "actions": ["delete"],
         "deposed": deposed,
+        "reason": "(not recorded or unrecognized)",
+        "replacement_fields": [],
     }
     assert "private-fixture" not in message
     assert "private-before-fixture" not in message
     assert "deadbeef" not in message
+
+
+@pytest.mark.parametrize(
+    "reason", ["replace_because_tainted", "replace_because_cannot_update", "private-reason-fixture"]
+)
+def test_replacement_diagnostic_allowlists_reason_and_field_names(reason):
+    value = plan_value(["create", "delete"])
+    entry = value["resource_changes"][0]
+    entry["action_reason"] = reason
+    entry["change"]["replace_paths"] = [
+        ["vpc_id"],
+        ["private-field-fixture"],
+        ["container_definitions", "private-nested-fixture"],
+    ]
+    with pytest.raises(ValueError) as error:
+        automation.review_plan(value, "apply")
+    detail = json.loads(str(error.value).split("; ", 1)[1])
+    assert detail["reason"] == (
+        reason if reason.startswith("replace_because_") else "(not recorded or unrecognized)"
+    )
+    assert detail["replacement_fields"] == ["container_definitions", "vpc_id"]
+    assert "private-" not in str(error.value)
 
 
 @pytest.mark.parametrize(

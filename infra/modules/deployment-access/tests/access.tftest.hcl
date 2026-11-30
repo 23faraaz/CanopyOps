@@ -354,3 +354,16 @@ run "destroy_cannot_add_security_group_rules" {
     error_message = "Destroy must not gain new rule creation privileges."
   }
 }
+
+run "rds_resource_id_refresh_is_read_only_and_regional" {
+  command = plan
+  assert {
+    condition = (
+      one([for row in jsondecode(aws_iam_policy.this["read_infrastructure"].policy).Statement : row if row.Sid == "RegionalRdsInstanceInventory"]).Action == ["rds:DescribeDBInstances"] &&
+      one([for row in jsondecode(aws_iam_policy.this["read_infrastructure"].policy).Statement : row if row.Sid == "RegionalRdsInstanceInventory"]).Resource == "arn:aws:rds:eu-west-2:123456789012:db:*" &&
+      one([for row in jsondecode(aws_iam_policy.this["read_infrastructure"].policy).Statement : row if row.Sid == "RegionalRdsInstanceInventory"]).Condition.StringEquals["aws:RequestedRegion"] == "eu-west-2" &&
+      !contains(one([for row in jsondecode(aws_iam_policy.this["read_infrastructure"].policy).Statement : row if row.Sid == "ScopedRdsMetadata"]).Action, "rds:DescribeDBInstances")
+    )
+    error_message = "Resource-ID refresh needs only DescribeDBInstances on this account/Region's DB ARNs; keep other metadata and write permissions separate."
+  }
+}

@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "release": {
-    "commit": "76ff11302260b325016c0c0ad8c6924e420f6dfb",
-    "run_id": "44812708111",
+    "commit": "870931b3b954b318e24dde9fd721d2be346915f1",
+    "run_id": "46426802728",
     "attempt": "1"
   },
   "inputs": {
@@ -41,9 +41,9 @@
         "analytics": "arn:aws:ecr:eu-west-2:667819981432:repository/canopyops-demo/analytics"
       },
       "image_uris": {
-        "api": "667819981432.dkr.ecr.eu-west-2.amazonaws.com/canopyops-demo/api@sha256:d72a108d1704cfc46e4bce02058c6f9ec1c8f6ac95855998b410c7bf862a4ef9",
-        "worker": "667819981432.dkr.ecr.eu-west-2.amazonaws.com/canopyops-demo/worker@sha256:6291b3738a096cb6e2c6c1ce484919cf3667ffc2031ad65e3c86f022167b4d2e",
-        "analytics": "667819981432.dkr.ecr.eu-west-2.amazonaws.com/canopyops-demo/analytics@sha256:4475672289a80369cb26ec12fbd9a4eac57a10f5e3ced1987e928173f7e3ff0d"
+        "api": "667819981432.dkr.ecr.eu-west-2.amazonaws.com/canopyops-demo/api@sha256:8a485f0f758f7363c679e9bc624b7087cb2f70d11ac713d5c3b58fa0dabb5aba",
+        "worker": "667819981432.dkr.ecr.eu-west-2.amazonaws.com/canopyops-demo/worker@sha256:905f5f54b52f5526e74b2b41adc3430725b8e2c031ab2b6faabd465d00c4308f",
+        "analytics": "667819981432.dkr.ecr.eu-west-2.amazonaws.com/canopyops-demo/analytics@sha256:6f16dfbeda72c347d3afc20e71f9cd4fc3e50d29021e384855753bdffa7746f7"
       },
       "activate_services": false,
       "pause_ingestion": true,

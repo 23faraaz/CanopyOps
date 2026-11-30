@@ -92,10 +92,20 @@ locals {
         }
       },
       {
+        # The provider refreshes by dbi-resource-id filter, not DB name.
+        # AWS evaluates this list-style read against db:* (CloudTrail verified).
+        "Sid" : "RegionalRdsInstanceInventory",
+        "Effect" : "Allow",
+        "Action" : ["rds:DescribeDBInstances"],
+        "Resource" : "arn:aws:rds:${var.aws_region}:${var.account_id}:db:*",
+        "Condition" : {
+          "StringEquals" : { "aws:RequestedRegion" : var.aws_region }
+        }
+      },
+      {
         "Sid" : "ScopedRdsMetadata",
         "Effect" : "Allow",
         "Action" : [
-          "rds:DescribeDBInstances",
           "rds:DescribeDBSubnetGroups",
           "rds:DescribeDBParameterGroups",
           "rds:DescribeDBParameters",

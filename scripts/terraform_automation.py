@@ -224,7 +224,27 @@ def review_plan(plan, mode, *, targeted_destroy=False):
         if retained_cleanup:
             allowed = [*allowed, ["delete"]]
         if actions not in allowed:
-            raise ValueError("Destructive/replacement apply or mixed destroy plan rejected")
+            # Only reviewed resource identifiers and bounded action names belong
+            # in public diagnostics. Never include before/after values or JSON.
+            safe_address = (
+                address
+                if len(address) <= 250 and re.fullmatch(r'[a-zA-Z0-9_.\[\]"-]+', address)
+                else "(unrecognized address)"
+            )
+            detail = {
+                "address": safe_address,
+                "actions": [
+                    action
+                    if action in {"no-op", "create", "read", "update", "delete", "forget"}
+                    else "(unrecognized action)"
+                    for action in actions[:3]
+                ],
+                "deposed": bool(resource.get("deposed")),
+            }
+            raise ValueError(
+                "Destructive/replacement apply or mixed destroy plan rejected; "
+                + json.dumps(detail, sort_keys=True)
+            )
         if actions == ["no-op"]:
             continue
         unknown = change.get("after_unknown") or {}

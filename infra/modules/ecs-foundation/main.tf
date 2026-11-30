@@ -130,8 +130,10 @@ resource "aws_s3_bucket_policy" "alb_logs" {
         Principal = { Service = "logdelivery.elasticloadbalancing.amazonaws.com" }
         Action    = "s3:PutObject"
         Resource  = "${aws_s3_bucket.alb_logs.arn}/${var.name_prefix}/AWSLogs/${local.account}/*"
+        # Match AWS's documented account/Region log-delivery source scope.
+        # The write resource stays confined to this project's log prefix.
         Condition = {
-          ArnLike = { "aws:SourceArn" = "${local.prefix}:elasticloadbalancing:${var.aws_region}:${local.account}:loadbalancer/app/${var.name_prefix}-alb/*" }
+          ArnLike = { "aws:SourceArn" = "${local.prefix}:elasticloadbalancing:${var.aws_region}:${local.account}:loadbalancer/*" }
         }
       }
     ]

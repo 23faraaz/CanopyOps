@@ -24,6 +24,11 @@ override_resource {
   target          = aws_kms_key.outbox
   values          = { arn = "arn:aws:kms:eu-west-2:123456789012:key/11111111-1111-1111-1111-111111111111" }
 }
+override_resource {
+  override_during = plan
+  target          = aws_s3_bucket.alb_logs
+  values          = { id = "fictional-alb-logs", arn = "arn:aws:s3:::fictional-alb-logs" }
+}
 variables {
   name_prefix              = "canopyops-test"
   permissions_boundary_arn = "arn:aws:iam::123456789012:policy/canopyops-test-runtime-boundary"
@@ -86,5 +91,27 @@ run "metadata_before_redis_credentials" {
   assert {
     condition     = length(aws_elasticache_user_group.analytics) == 0 && length(aws_secretsmanager_secret.runtime) == 4
     error_message = "Prepare secret metadata before external credential/user provisioning; do not invent passwords in Terraform."
+  }
+}
+
+run "account_region_scoped_alb_log_delivery" {
+  command = plan
+  assert {
+    condition = (
+      jsondecode(aws_s3_bucket_policy.alb_logs.policy).Statement[1].Principal.Service == "logdelivery.elasticloadbalancing.amazonaws.com" &&
+      jsondecode(aws_s3_bucket_policy.alb_logs.policy).Statement[1].Action == "s3:PutObject" &&
+      jsondecode(aws_s3_bucket_policy.alb_logs.policy).Statement[1].Resource == "arn:aws:s3:::fictional-alb-logs/canopyops-test/AWSLogs/123456789012/*" &&
+      jsondecode(aws_s3_bucket_policy.alb_logs.policy).Statement[1].Condition.ArnLike["aws:SourceArn"] == "arn:aws:elasticloadbalancing:eu-west-2:123456789012:loadbalancer/*"
+    )
+    error_message = "ALB delivery must use the documented account/Region source scope and only write the project/account log prefix."
+  }
+  assert {
+    condition = (
+      jsondecode(aws_s3_bucket_policy.alb_logs.policy).Statement[0].Effect == "Deny" &&
+      jsondecode(aws_s3_bucket_policy.alb_logs.policy).Statement[0].Condition.Bool["aws:SecureTransport"] == "false" &&
+      aws_s3_bucket_public_access_block.alb_logs.block_public_policy &&
+      one(aws_s3_bucket_server_side_encryption_configuration.alb_logs.rule).apply_server_side_encryption_by_default[0].sse_algorithm == "AES256"
+    )
+    error_message = "HTTPS-only access, public blocking and ALB-compatible SSE-S3 must remain enabled."
   }
 }

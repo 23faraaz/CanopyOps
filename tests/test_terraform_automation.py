@@ -115,6 +115,27 @@ def test_dangerous_or_mixed_actions_fail_before_upload(mode, actions):
         automation.review_plan(plan_value(actions), mode)
 
 
+@pytest.mark.parametrize("deposed", [False, True])
+def test_destructive_plan_diagnostic_exposes_identifiers_not_resource_values(deposed):
+    value = plan_value(["delete"])
+    entry = value["resource_changes"][0]
+    if deposed:
+        entry["deposed"] = "deadbeef"
+    entry["change"]["before"] = {"password": "private-before-fixture"}
+    with pytest.raises(ValueError) as error:
+        automation.review_plan(value, "apply")
+    message = str(error.value)
+    detail = json.loads(message.split("; ", 1)[1])
+    assert detail == {
+        "address": "module.network.aws_vpc.this",
+        "actions": ["delete"],
+        "deposed": deposed,
+    }
+    assert "private-fixture" not in message
+    assert "private-before-fixture" not in message
+    assert "deadbeef" not in message
+
+
 @pytest.mark.parametrize(
     "kind,address",
     [

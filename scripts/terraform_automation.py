@@ -125,7 +125,24 @@ def retained_generator_cleanup(resource, resources, application, mode):
         ["create", "delete"],
     ]:
         raise ValueError("Retained revision cleanup requires a surviving current generator")
-    # Validate both identities/hardening with the ordinary strict task checks.
+    # This historical revision is retained, not executed or deregistered. Its
+    # digest may predate the selected release; still require the owned worker
+    # repository, immutable digest and all ordinary task hardening checks.
+    containers = json.loads(before.get("container_definitions", "[]"))
+    if (
+        not isinstance(containers, list)
+        or len(containers) != 1
+        or not isinstance(containers[0], dict)
+    ):
+        raise ValueError("Unverified historical generator container")
+    historical_application = {
+        **application,
+        "image_uris": {
+            **application.get("image_uris", {}),
+            "worker": containers[0].get("image", ""),
+        },
+    }
+    historical_fields = None
     for item, values in [(resource, before), (current[0], current[0]["change"].get("after"))]:
         candidate = {
             **item,
@@ -137,8 +154,12 @@ def retained_generator_cleanup(resource, resources, application, mode):
                 else item["change"].get("after_unknown", {}),
             },
         }
-        check_cloud_resource(candidate, application, "apply")
-    return True
+        fields = check_cloud_resource(
+            candidate, historical_application if item is resource else application, "apply"
+        )
+        if item is resource:
+            historical_fields = fields
+    return historical_fields
 
 
 def review_plan(plan, mode, *, targeted_destroy=False):
@@ -185,17 +206,11 @@ def review_plan(plan, mode, *, targeted_destroy=False):
             fields = FIELDS[kind]
         else:
             application = plan.get("variables", {}).get("application", {}).get("value")
-            candidate = resource
-            if retained_cleanup:
-                candidate = {
-                    **resource,
-                    "change": {
-                        "actions": ["update"],
-                        "after": change["before"],
-                        "after_unknown": {},
-                    },
-                }
-            fields = check_cloud_resource(candidate, application, mode)
+            fields = (
+                retained_cleanup
+                if retained_cleanup
+                else check_cloud_resource(resource, application, mode)
+            )
         fields = review_fields(kind, fields)
         allowed = (
             [["no-op"], ["create"], ["update"]] if mode == "apply" else [["no-op"], ["delete"]]

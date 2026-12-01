@@ -821,6 +821,17 @@ locals {
         }
       },
       {
+        # WAF AssociateWebACL/DisassociateWebACL also authorizes the ALB side.
+        # Keep the dependent legacy permission on this owned ALB only.
+        "Sid" : "AssociateOnlyApplicationAlbWaf",
+        "Effect" : "Allow",
+        "Action" : ["elasticloadbalancing:SetWebACL"],
+        "Resource" : "arn:aws:elasticloadbalancing:${var.aws_region}:${var.account_id}:loadbalancer/app/${var.name_prefix}-alb/*",
+        "Condition" : {
+          "StringEquals" : { "aws:RequestedRegion" : var.aws_region }
+        }
+      },
+      {
         "Sid" : "ChangeOnlyApplicationDns",
         "Effect" : "Allow",
         "Action" : [
@@ -1185,6 +1196,7 @@ locals {
     "sqs:DeleteQueue",
     "elasticloadbalancing:DeleteLoadBalancer", "elasticloadbalancing:DeleteTargetGroup", "elasticloadbalancing:DeleteListener", "elasticloadbalancing:DeleteRule",
     "route53:ChangeResourceRecordSets",
+    "elasticloadbalancing:SetWebACL",
     "wafv2:DeleteWebACL", "wafv2:DisassociateWebACL", "wafv2:DeleteLoggingConfiguration",
     "logs:DeleteLogDelivery", "logs:DeleteLogGroup"
   ]

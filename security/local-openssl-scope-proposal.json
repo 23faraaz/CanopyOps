@@ -1,0 +1,37 @@
+{
+  "status": "approved_by_owner_and_activated",
+  "scope_change_only": true,
+  "cves": [
+    "CVE-2026-119373",
+    "CVE-2026-119374",
+    "CVE-2026-119379"
+  ],
+  "expires_at": "2026-12-01T20:29:25Z",
+  "changed_fields": {
+    "dockerfile_sha256": {
+      "previous": "bb4ca4b8664cc154972d1dd77a728a50e2974a6c74bf13206a3a8cff2f4f0b6d",
+      "proposed": "54a56a2b9822a8861d3be645376c50aa12a82bdc9b160256387bb3b0656e17fe"
+    }
+  },
+  "proposed_scope": {
+    "base_image": "python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89",
+    "architecture": "x86_64",
+    "dockerfile_sha256": "54a56a2b9822a8861d3be645376c50aa12a82bdc9b160256387bb3b0656e17fe",
+    "requirements_sha256": "22e68f017b4e8e56ff91d62f06550bfb92ad403ed124cfc845502c6e9c15f1ef",
+    "compose_sha256": "47c3c0ecb9b72a6c7afecd7a214e1aefb17d670d761859ac1e7785738e9d32bf",
+    "postgres_compose_sha256": "aafaacb798851aaffaf567fb67693778f359c7e13aef4edf71c5f79355ec8e90",
+    "application_sha256": "50765055d732b9f457a6d77f835528e03a551760e57b614385dde62a2fa22937",
+    "sqlite_package": "sqlite-libs=3.53.4-r0",
+    "sqlite_version": "3.53.4"
+  },
+  "runtime": {
+    "architecture": "x86_64",
+    "sqlite_version": "3.53.4",
+    "sqlite_package": "sqlite-libs=3.53.4-r0",
+    "fts5": true,
+    "session": true,
+    "application_sha256": "50765055d732b9f457a6d77f835528e03a551760e57b614385dde62a2fa22937"
+  },
+  "rationale": "Patch OpenSSL to stable security floor >=3.5.9-r2. Only the root Dockerfile hash changes among bound inputs; SQLite remains vulnerable and unchanged. Retain the existing expiry and local synthetic-data-only scope; no AWS/production authorization and no automatic renewal.",
+  "approval": "Explicit user approval: approve it"
+}

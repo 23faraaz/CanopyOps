@@ -4,13 +4,13 @@
     "CVE-2026-119374",
     "CVE-2026-119379"
   ],
-  "approved_by": "23faraaz (project owner; explicit manual longer-period renewal requested 24 November 2026; unchanged local synthetic-data scope)",
+  "approved_by": "23faraaz (project owner; explicit Dockerfile-only OpenSSL remediation scope approval on 1 December 2026; existing expiry retained)",
   "approved_at": "2026-11-24T20:29:25Z",
   "expires_at": "2026-12-01T20:29:25Z",
   "scope": {
     "base_image": "python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89",
     "architecture": "x86_64",
-    "dockerfile_sha256": "bb4ca4b8664cc154972d1dd77a728a50e2974a6c74bf13206a3a8cff2f4f0b6d",
+    "dockerfile_sha256": "54a56a2b9822a8861d3be645376c50aa12a82bdc9b160256387bb3b0656e17fe",
     "requirements_sha256": "22e68f017b4e8e56ff91d62f06550bfb92ad403ed124cfc845502c6e9c15f1ef",
     "compose_sha256": "47c3c0ecb9b72a6c7afecd7a214e1aefb17d670d761859ac1e7785738e9d32bf",
     "postgres_compose_sha256": "aafaacb798851aaffaf567fb67693778f359c7e13aef4edf71c5f79355ec8e90",
@@ -18,7 +18,7 @@
     "sqlite_package": "sqlite-libs=3.53.4-r0",
     "sqlite_version": "3.53.4"
   },
-  "rationale": "Manual seven-day local synthetic-data renewal explicitly requested by the project owner on 24 November 2026 after expiry. The prior approval dates are retained in renewal_history; this is a new review, not automatic renewal or a widening of the seven-day gate. A read-only, network-isolated runtime probe and public source hashes confirm the exact previously accepted image/package/application scope. SQLite 3.53.4 remains vulnerable: FTS5 and session are compiled in, but the unchanged app exposes no FTS/MATCH, changeset processing, arbitrary SQL or database uploads. Upstream SQLite 3.54.0 fixes these CVEs and Alpine edge offers 3.54.1; do not mix edge into the stable runtime. Prepare and verify a compatible patched local image before expiry. No AWS or production authorization.",
+  "rationale": "Manual seven-day local synthetic-data renewal explicitly requested by the project owner on 24 November 2026 after expiry. The prior approval dates are retained in renewal_history; this is a new review, not automatic renewal or a widening of the seven-day gate. A read-only, network-isolated runtime probe and public source hashes confirm the exact previously accepted image/package/application scope. SQLite 3.53.4 remains vulnerable: FTS5 and session are compiled in, but the unchanged app exposes no FTS/MATCH, changeset processing, arbitrary SQL or database uploads. Upstream SQLite 3.54.0 fixes these CVEs and Alpine edge offers 3.54.1; do not mix edge into the stable runtime. Prepare and verify a compatible patched local image before expiry. No AWS or production authorization. On 1 December 2026 the owner explicitly approved the Dockerfile-only scope update for patched OpenSSL >=3.5.9-r2 after clean rebuild, in-memory runtime checks and a strict Trivy scan. All other bound inputs and SQLite remain unchanged. Existing expiry retained; no renewal or AWS/production approval.",
   "conditions": [
     "Local synthetic-data project only; no AWS/production release authorization",
     "Keep non-root, read-only root filesystem, dropped capabilities and no-new-privileges",

@@ -3,7 +3,7 @@ ARG PYTHON_IMAGE=python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f105892
 
 # Apply the available Alpine security fix once for compatible builder/runtime libraries.
 FROM ${PYTHON_IMAGE} AS base
-RUN apk add --no-cache zlib=1.4-r0 krb5-libs=1.22.3-r0
+RUN apk add --no-cache --upgrade zlib=1.4-r0 krb5-libs=1.22.3-r0 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2'
 
 FROM base AS builder
 WORKDIR /build

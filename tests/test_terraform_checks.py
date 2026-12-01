@@ -154,3 +154,64 @@ def test_installer_token_is_not_in_arguments_or_recorded_output(tmp_path, monkey
     checks.run("offline-lint", "pinned-image", [])
     assert "GITHUB_TOKEN" not in calls[1][1]["env"]
     assert calls[1][0][calls[1][0].index("--network") + 1] == "none"
+
+
+@pytest.mark.parametrize(
+    "stdout", ["warning before {not-json}", '{"diagnostic":true} trailing output', ""]
+)
+def test_scanner_report_is_separate_from_console_output(tmp_path, monkeypatch, stdout):
+    checks = object.__new__(terraform_checks.Checks)
+    checks.directory = tmp_path
+    (tmp_path / "data").mkdir()
+
+    def fake_run(label, image, args, **kwargs):
+        assert args[-3:] == ["--output", "/work/data/security-gate.json", "."]
+        (tmp_path / "data/security-gate.json").write_text('{"Results":[{"Target":"public.tf"}]}')
+        return SimpleNamespace(returncode=0, stdout=stdout)
+
+    monkeypatch.setattr(checks, "run", fake_run)
+    result, report = checks.scan_report("security-gate", ["config", "--format", "json", "."])
+    assert result.returncode == 0
+    assert report["Results"][0]["Target"] == "public.tf"
+
+
+@pytest.mark.parametrize("payload", [None, "", '{"Results":[]} extra', "{}", "[]"])
+def test_missing_or_malformed_scanner_report_fails_closed(tmp_path, monkeypatch, payload):
+    checks = object.__new__(terraform_checks.Checks)
+    checks.directory = tmp_path
+    (tmp_path / "data").mkdir()
+
+    def fake_run(*args, **kwargs):
+        if payload is not None:
+            (tmp_path / "data/security-gate.json").write_text(payload)
+        return SimpleNamespace(returncode=0, stdout='{"Results":[{}]}')
+
+    monkeypatch.setattr(checks, "run", fake_run)
+    with pytest.raises(RuntimeError, match="Scanner"):
+        checks.scan_report("security-gate", ["config", "."])
+
+
+@pytest.mark.parametrize(
+    "code,findings",
+    [(1, []), (2, []), (0, [{"ID": "AWS-TEST", "Severity": "HIGH", "Message": "test"}])],
+)
+def test_security_gate_still_rejects_findings_and_scanner_errors(
+    tmp_path, monkeypatch, code, findings
+):
+    import json
+
+    checks = object.__new__(terraform_checks.Checks)
+    checks.directory = tmp_path
+    checks.evidence = tmp_path
+    checks.results = {}
+    (tmp_path / "data").mkdir()
+
+    def fake_run(*args, **kwargs):
+        (tmp_path / "data/security-gate.json").write_text(
+            json.dumps({"Results": [{"Target": "test.tf", "Misconfigurations": findings}]})
+        )
+        return SimpleNamespace(returncode=code, stdout="diagnostic")
+
+    monkeypatch.setattr(checks, "run", fake_run)
+    with pytest.raises(RuntimeError, match="HIGH/CRITICAL security gate failed"):
+        checks.security()

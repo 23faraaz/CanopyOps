@@ -367,3 +367,35 @@ run "rds_resource_id_refresh_is_read_only_and_regional" {
     error_message = "Resource-ID refresh needs only DescribeDBInstances on this account/Region's DB ARNs; keep other metadata and write permissions separate."
   }
 }
+
+run "deploy_waf_dependency_is_owned_alb_only" {
+  command = plan
+  variables {
+    mode      = "deploy"
+    role_name = "canopyops-demo-terraform-deploy"
+  }
+  assert {
+    condition = (
+      one([for row in jsondecode(aws_iam_policy.this["edge"].policy).Statement : row if row.Sid == "AssociateOnlyApplicationAlbWaf"]).Action == ["elasticloadbalancing:SetWebACL"] &&
+      one([for row in jsondecode(aws_iam_policy.this["edge"].policy).Statement : row if row.Sid == "AssociateOnlyApplicationAlbWaf"]).Resource == "arn:aws:elasticloadbalancing:eu-west-2:123456789012:loadbalancer/app/canopyops-demo-alb/*" &&
+      one([for row in jsondecode(aws_iam_policy.this["edge"].policy).Statement : row if row.Sid == "AssociateOnlyApplicationAlbWaf"]).Condition.StringEquals["aws:RequestedRegion"] == "eu-west-2"
+    )
+    error_message = "The dependent WAF permission must apply only to this account's named ALB in London."
+  }
+}
+
+run "destroy_waf_dependency_is_owned_alb_only" {
+  command = plan
+  variables {
+    mode      = "destroy"
+    role_name = "canopyops-demo-terraform-destroy"
+  }
+  assert {
+    condition = (
+      one([for row in jsondecode(aws_iam_policy.this["edge"].policy).Statement : row if row.Sid == "AssociateOnlyApplicationAlbWaf"]).Action == ["elasticloadbalancing:SetWebACL"] &&
+      one([for row in jsondecode(aws_iam_policy.this["edge"].policy).Statement : row if row.Sid == "AssociateOnlyApplicationAlbWaf"]).Resource == "arn:aws:elasticloadbalancing:eu-west-2:123456789012:loadbalancer/app/canopyops-demo-alb/*" &&
+      one([for row in jsondecode(aws_iam_policy.this["edge"].policy).Statement : row if row.Sid == "AssociateOnlyApplicationAlbWaf"]).Condition.StringEquals["aws:RequestedRegion"] == "eu-west-2"
+    )
+    error_message = "The dependent WAF permission must apply only to this account's named ALB in London."
+  }
+}
